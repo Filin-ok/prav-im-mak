@@ -643,18 +643,18 @@
               <label for="profileNameInput" class="block text-[11px] text-pine-600 font-medium mb-1">Как к тебе обращаться</label>
               <div class="flex gap-2">
                 <input id="profileNameInput" type="text" placeholder="Твоё имя" class="flex-1 rounded-xl bg-white/95 border border-pine-500/25 px-3 py-2 text-xs text-pine-900 focus:outline-none focus:border-pine-500" />
-                <button type="button" id="saveProfileBtn" class="px-3.5 py-2 rounded-xl bg-forest hover:bg-pine-600 border border-gold/30 text-xs text-cream transition">Сохранить</button>
+                <button type="button" id="saveProfileBtn" class="px-3.5 py-2 rounded-xl bg-pine-700 hover:bg-pine-600 text-xs text-white font-medium shadow-sm transition">Сохранить</button>
               </div>
             </div>
 
             <div class="grid grid-cols-2 gap-2.5 pt-1">
               <div class="glass-subtle rounded-xl p-3 text-center">
                 <div id="statSessionsCount" class="font-serif text-2xl text-pine-700">0</div>
-                <div class="text-[11px] text-cream/70">Разборов</div>
+                <div class="text-[11px] text-pine-800/80 font-medium">Разборов</div>
               </div>
               <div class="glass-subtle rounded-xl p-3 text-center">
                 <div id="statCardsDrawnCount" class="font-serif text-2xl text-pine-500">0</div>
-                <div class="text-[11px] text-cream/70">Карт открыто</div>
+                <div class="text-[11px] text-pine-800/80 font-medium">Карт открыто</div>
               </div>
             </div>
 
@@ -668,25 +668,26 @@
             </div>
           </div>
 
+          <!-- Cloud Account Card (standalone full-width card) -->
+          <div id="cloudAccountCard" class="glass-card rounded-2xl p-5 space-y-3 border border-pine-500/20">
+            <div class="flex items-start justify-between gap-3">
+              <div class="min-w-0">
+                <div class="font-alt text-[10px] uppercase tracking-[0.18em] text-pine-600 font-medium">Облачный кабинет</div>
+                <div id="cloudAuthStatus" class="text-xs text-pine-900 font-medium mt-1 leading-snug">Не выполнен вход · записи только на этом устройстве</div>
+              </div>
+              <i data-lucide="cloud" class="w-5 h-5 text-pine-600 shrink-0 mt-0.5"></i>
+            </div>
+            <div id="cloudAuthActions" class="flex flex-wrap gap-2 pt-1">
+              <button type="button" id="openAuthModalBtn" class="w-full py-2.5 px-4 rounded-xl bg-pine-700 hover:bg-pine-600 text-xs text-white font-medium transition shadow-sm">Войти / Регистрация</button>
+            </div>
+            <button type="button" id="logoutBtn" class="hidden w-full py-2.5 px-4 rounded-xl border border-pine-500/35 text-xs text-pine-800 font-medium hover:bg-sage/20 transition">Выйти из аккаунта</button>
+          </div>
+
           <!-- Local Diary File Sync Box -->
           <div class="glass-card rounded-2xl p-5 space-y-3">
             <div class="flex items-center gap-2 text-gold">
               <i data-lucide="hard-drive" class="w-4 h-4"></i>
-              <div id="cloudAccountCard" class="glass rounded-2xl p-4 space-y-3 border border-pine-500/20">
-            <div class="flex items-center justify-between gap-2">
-              <div>
-                <div class="font-alt text-[10px] uppercase tracking-[0.18em] text-pine-600 font-medium">Облачный кабинет</div>
-                <div id="cloudAuthStatus" class="text-xs text-pine-900 font-medium mt-0.5">Не выполнен вход · записи только на этом устройстве</div>
-              </div>
-              <i data-lucide="cloud" class="w-5 h-5 text-pine-500 shrink-0"></i>
-            </div>
-            <div id="cloudAuthActions" class="flex flex-wrap gap-2">
-              <button type="button" id="openAuthModalBtn" class="px-4 py-2 rounded-xl bg-forest hover:bg-pine-600 text-xs text-cream font-medium transition">Войти / Регистрация</button>
-            </div>
-            <button type="button" id="logoutBtn" class="hidden px-4 py-2 rounded-xl border border-pine-500/30 text-xs text-pine-800 hover:bg-sage/20 transition">Выйти из аккаунта</button>
-          </div>
-
-          <h3 class="font-serif text-xl font-medium text-pine-800">Резервная копия</h3>
+              <h3 class="font-serif text-xl font-medium text-pine-800">Резервная копия</h3>
             </div>
             <p class="text-xs text-pine-900/75 leading-relaxed">
               Все записи хранятся прямо в твоём браузере. Можно скачать файл, чтобы не потерять.
@@ -2464,6 +2465,7 @@
     // ==================== CLOUD AUTH & SYNC (CLOUDFLARE D1) ====================
     let cloudUser = null;
     let authMode = 'login';
+    let lastSyncedTopId = null;
 
     function updateCloudUI() {
       const statusEl = document.getElementById('cloudAuthStatus');
@@ -2471,7 +2473,7 @@
       const logoutBtn = document.getElementById('logoutBtn');
       if (!statusEl || !actionsEl || !logoutBtn) return;
       if (cloudUser) {
-        statusEl.textContent = 'Вы вошли как ' + cloudUser.email + ' · синхронизация включена';
+        statusEl.textContent = 'Вход выполнен: ' + cloudUser.email + ' · синхронизация включена';
         actionsEl.classList.add('hidden');
         logoutBtn.classList.remove('hidden');
         if (cloudUser.name) {
@@ -2488,17 +2490,30 @@
     function setAuthMode(mode) {
       authMode = mode;
       const isReg = mode === 'register';
-      document.getElementById('authModalTitle').textContent = isReg ? 'Создать аккаунт' : 'Вход в личный кабинет';
-      document.getElementById('authSubmitBtn').textContent = isReg ? 'Зарегистрироваться' : 'Войти';
-      document.getElementById('authNameWrap').classList.toggle('hidden', !isReg);
-      document.getElementById('authConsentWrap').classList.toggle('hidden', !isReg);
-      document.getElementById('authTabLogin').className = isReg
+      const titleEl = document.getElementById('authModalTitle');
+      const submitEl = document.getElementById('authSubmitBtn');
+      if (titleEl) titleEl.textContent = isReg ? 'Создать аккаунт' : 'Вход в личный кабинет';
+      if (submitEl) submitEl.textContent = isReg ? 'Зарегистрироваться' : 'Войти';
+      document.getElementById('authNameWrap')?.classList.toggle('hidden', !isReg);
+      document.getElementById('authConsentWrap')?.classList.toggle('hidden', !isReg);
+      const tabLogin = document.getElementById('authTabLogin');
+      const tabReg = document.getElementById('authTabRegister');
+      if (tabLogin) tabLogin.className = isReg
         ? 'flex-1 py-2 rounded-lg text-xs font-medium text-pine-800 hover:bg-sage/20 transition'
-        : 'flex-1 py-2 rounded-lg text-xs font-medium bg-forest text-cream transition';
-      document.getElementById('authTabRegister').className = isReg
-        ? 'flex-1 py-2 rounded-lg text-xs font-medium bg-forest text-cream transition'
+        : 'flex-1 py-2 rounded-lg text-xs font-medium bg-pine-700 text-white transition';
+      if (tabReg) tabReg.className = isReg
+        ? 'flex-1 py-2 rounded-lg text-xs font-medium bg-pine-700 text-white transition'
         : 'flex-1 py-2 rounded-lg text-xs font-medium text-pine-800 hover:bg-sage/20 transition';
-      document.getElementById('authErrorBox').textContent = '';
+      const errBox = document.getElementById('authErrorBox');
+      if (errBox) errBox.textContent = '';
+    }
+
+    function openAuthModal(mode) {
+      const modal = document.getElementById('authModal');
+      if (!modal) return;
+      setAuthMode(mode || 'login');
+      modal.classList.remove('hidden');
+      if (window.lucide) lucide.createIcons();
     }
 
     async function syncEntriesFromCloud() {
@@ -2510,7 +2525,6 @@
         const remote = Array.isArray(data.entries) ? data.entries : [];
         const localIds = new Set(state.journal.map(e => String(e.id)));
         const remoteIds = new Set(remote.map(e => String(e.id)));
-        // Push local-only entries up to cloud
         for (const entry of state.journal) {
           if (!remoteIds.has(String(entry.id))) {
             await fetch('/api/entries', {
@@ -2520,14 +2534,11 @@
             }).catch(() => {});
           }
         }
-        // Merge remote entries into local view
         for (const r of remote) {
-          if (!localIds.has(String(r.id))) {
-            state.journal.push(r);
-          }
+          if (!localIds.has(String(r.id))) state.journal.push(r);
         }
         state.journal.sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
-        saveState();
+        _origSaveStorage();
         renderJournal();
         renderProfile();
       } catch {}
@@ -2551,11 +2562,9 @@
       } catch {}
     }
 
-    // Wrap saveState gently to sync newly added entry when logged in
-    let lastSyncedTopId = null;
-    const _origSaveState = saveState;
-    saveState = function() {
-      _origSaveState();
+    const _origSaveStorage = saveStorage;
+    saveStorage = function() {
+      _origSaveStorage();
       if (cloudUser && state.journal.length > 0) {
         const top = state.journal[0];
         if (top && top.id !== lastSyncedTopId) {
@@ -2565,81 +2574,84 @@
       }
     };
 
-    document.addEventListener('DOMContentLoaded', () => {
-      const openBtn = document.getElementById('openAuthModalBtn');
-      const closeBtn = document.getElementById('closeAuthModalBtn');
-      const modal = document.getElementById('authModal');
-      const form = document.getElementById('authForm');
-      const logoutBtn = document.getElementById('logoutBtn');
+    // Event delegation so buttons ALWAYS respond regardless of script/DOM timing
+    document.addEventListener('click', (e) => {
+      if (e.target.closest('#openAuthModalBtn')) {
+        openAuthModal('login');
+      } else if (e.target.closest('#closeAuthModalBtn')) {
+        document.getElementById('authModal')?.classList.add('hidden');
+      } else if (e.target.closest('#authTabLogin')) {
+        setAuthMode('login');
+      } else if (e.target.closest('#authTabRegister')) {
+        setAuthMode('register');
+      } else if (e.target.id === 'authModal') {
+        e.target.classList.add('hidden');
+      } else if (e.target.closest('#logoutBtn')) {
+        (async () => {
+          try { await fetch('/api/auth/logout', { method: 'POST' }); } catch {}
+          cloudUser = null;
+          updateCloudUI();
+          showToast('Вы вышли из аккаунта');
+        })();
+      } else if (e.target.closest('#confirmDeleteBtn')) {
+        if (state.pendingDeleteId) deleteEntryFromCloud(state.pendingDeleteId);
+      }
+    });
 
-      if (openBtn) openBtn.addEventListener('click', () => { setAuthMode('login'); modal.classList.remove('hidden'); if (window.lucide) lucide.createIcons(); });
-      if (closeBtn) closeBtn.addEventListener('click', () => modal.classList.add('hidden'));
-      document.getElementById('authTabLogin')?.addEventListener('click', () => setAuthMode('login'));
-      document.getElementById('authTabRegister')?.addEventListener('click', () => setAuthMode('register'));
-
-      form?.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const errEl = document.getElementById('authErrorBox');
-        errEl.textContent = '';
-        const email = document.getElementById('authEmailInput').value.trim();
-        const password = document.getElementById('authPasswordInput').value;
-        const name = document.getElementById('authNameInput').value.trim();
-        const consent = document.getElementById('authConsentCheckbox').checked;
-        if (authMode === 'register' && !consent) {
-          errEl.textContent = 'Отметьте согласие на хранение записей и обезличенную статистику';
+    document.addEventListener('submit', async (e) => {
+      if (e.target.id !== 'authForm') return;
+      e.preventDefault();
+      const errEl = document.getElementById('authErrorBox');
+      const submitBtn = document.getElementById('authSubmitBtn');
+      if (errEl) errEl.textContent = '';
+      const email = (document.getElementById('authEmailInput')?.value || '').trim();
+      const password = document.getElementById('authPasswordInput')?.value || '';
+      const name = (document.getElementById('authNameInput')?.value || '').trim();
+      const consent = Boolean(document.getElementById('authConsentCheckbox')?.checked);
+      if (authMode === 'register' && !consent) {
+        if (errEl) errEl.textContent = 'Отметьте согласие на хранение записей и обезличенную статистику';
+        return;
+      }
+      if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Подождите...'; }
+      try {
+        const endpoint = authMode === 'register' ? '/api/auth/register' : '/api/auth/login';
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password, name, consent })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          if (errEl) errEl.textContent = data.error || 'Не удалось выполнить вход';
           return;
         }
-        try {
-          const endpoint = authMode === 'register' ? '/api/auth/register' : '/api/auth/login';
-          const res = await fetch(endpoint, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email, password, name, consent })
-          });
-          const data = await res.json();
-          if (!res.ok) {
-            errEl.textContent = data.error || 'Не удалось выполнить вход';
-            return;
-          }
+        cloudUser = data.user;
+        lastSyncedTopId = state.journal[0]?.id || null;
+        updateCloudUI();
+        document.getElementById('authModal')?.classList.add('hidden');
+        showToast(authMode === 'register' ? 'Аккаунт создан, записи синхронизируются' : 'Вы вошли в личный кабинет');
+        await syncEntriesFromCloud();
+      } catch {
+        if (errEl) errEl.textContent = 'Ошибка соединения с сервером';
+      } finally {
+        if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = authMode === 'register' ? 'Зарегистрироваться' : 'Войти'; }
+      }
+    });
+
+    // Check existing session on load
+    (async () => {
+      try {
+        const res = await fetch('/api/auth/me');
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data && data.user) {
           cloudUser = data.user;
           lastSyncedTopId = state.journal[0]?.id || null;
           updateCloudUI();
-          modal.classList.add('hidden');
-          showToast(authMode === 'register' ? 'Аккаунт создан, записи синхронизируются' : 'Вы вошли в личный кабинет');
           await syncEntriesFromCloud();
-        } catch {
-          errEl.textContent = 'Ошибка соединения с сервером';
         }
-      });
-
-      logoutBtn?.addEventListener('click', async () => {
-        try { await fetch('/api/auth/logout', { method: 'POST' }); } catch {}
-        cloudUser = null;
-        updateCloudUI();
-        showToast('Вы вышли из аккаунта');
-      });
-
-      // Hook delete confirmation to also remove from cloud
-      document.getElementById('confirmDeleteBtn')?.addEventListener('click', () => {
-        if (state.pendingDeleteId) deleteEntryFromCloud(state.pendingDeleteId);
-      });
-
-      // Check existing session on page load
-      (async () => {
-        try {
-          const res = await fetch('/api/auth/me');
-          if (!res.ok) return;
-          const data = await res.json();
-          if (data && data.user) {
-            cloudUser = data.user;
-            lastSyncedTopId = state.journal[0]?.id || null;
-            updateCloudUI();
-            await syncEntriesFromCloud();
-          }
-        } catch {}
-      })();
-    });
-
+      } catch {}
+    })();
   </script>
 
   <!-- ==================== AUTH MODAL (EMAIL + PASSWORD) ==================== -->
@@ -2654,7 +2666,7 @@
         <p class="text-xs text-pine-900/70 mt-1">Сохраняй все свои карты и заметки в облаке — они будут доступны с телефона и компьютера.</p>
       </div>
       <div class="flex rounded-xl bg-white/80 p-1 border border-pine-500/20">
-        <button type="button" id="authTabLogin" class="flex-1 py-2 rounded-lg text-xs font-medium bg-forest text-cream transition">Вход</button>
+        <button type="button" id="authTabLogin" class="flex-1 py-2 rounded-lg text-xs font-medium bg-pine-700 text-white transition">Вход</button>
         <button type="button" id="authTabRegister" class="flex-1 py-2 rounded-lg text-xs font-medium text-pine-800 hover:bg-sage/20 transition">Регистрация</button>
       </div>
       <form id="authForm" class="space-y-3">
@@ -2675,7 +2687,7 @@
           <span>Согласен(на) на хранение моих записей в личном кабинете и обезличенную статистику вопросов к ИИ (без передачи имени и email).</span>
         </label>
         <div id="authErrorBox" class="text-xs text-red-700 font-medium min-h-[1rem]"></div>
-        <button type="submit" id="authSubmitBtn" class="w-full py-3 rounded-xl bg-forest hover:bg-pine-600 text-sm text-cream font-medium transition">Войти</button>
+        <button type="submit" id="authSubmitBtn" class="w-full py-3 rounded-xl bg-pine-700 hover:bg-pine-600 text-sm text-white font-medium transition">Войти</button>
       </form>
     </div>
   </div>
