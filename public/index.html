@@ -267,6 +267,37 @@
       }
     }
     /* === END TYPOGRAPHY SCALE === */
+  
+    /* === VOICE INPUT MIC BUTTON === */
+    .voice-mic-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 40px;
+      height: 40px;
+      border-radius: 9999px;
+      border: 1px solid rgba(46, 107, 69, 0.28);
+      background: rgba(255, 255, 255, 0.92);
+      color: #083D2E;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      flex-shrink: 0;
+    }
+    .voice-mic-btn:hover {
+      border-color: #2E6B45;
+      background: #E8F2E6;
+    }
+    .voice-mic-btn.is-listening {
+      background: #9B1C1C !important;
+      border-color: #9B1C1C !important;
+      color: #FFFFFF !important;
+      animation: micPulse 1.2s ease-in-out infinite;
+    }
+    @keyframes micPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(155, 28, 28, 0.45); }
+      50% { box-shadow: 0 0 0 9px rgba(155, 28, 28, 0); }
+    }
+    /* === END VOICE INPUT === */
   </style>
 </head>
 <body class="pb-28 lg:pb-12 selection:bg-sage/50 selection:text-pine-950">
@@ -2652,6 +2683,132 @@
         }
       } catch {}
     })();
+  
+    // ==================== VOICE INPUT (WEB SPEECH API, ru-RU) ====================
+    (function initVoiceInput() {
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRec) return;
+
+      const TARGET_IDS = ['dailyNoteInput', 'spreadQueryInput', 'spreadNotesInput', 'aiChatInput'];
+      let activeRec = null;
+      let activeBtn = null;
+
+      function stopActive() {
+        if (activeRec) {
+          try { activeRec.stop(); } catch {}
+          activeRec = null;
+        }
+        if (activeBtn) {
+          activeBtn.classList.remove('is-listening');
+          activeBtn.title = 'Надиктовать голосом';
+          activeBtn.setAttribute('aria-label', 'Надиктовать голосом');
+          activeBtn = null;
+        }
+      }
+
+      function attachMic(inputEl) {
+        if (!inputEl || inputEl.dataset.voiceAttached === '1') return;
+        inputEl.dataset.voiceAttached = '1';
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'voice-mic-btn';
+        btn.title = 'Надиктовать голосом';
+        btn.setAttribute('aria-label', 'Надиктовать голосом');
+        btn.innerHTML = '<i data-lucide="mic" class="w-4 h-4"></i>';
+
+        const isTextarea = inputEl.tagName === 'TEXTAREA';
+        const parent = inputEl.parentElement;
+
+        if (isTextarea) {
+          // Wrap textarea in relative box and place mic neatly at bottom-right
+          const wrap = document.createElement('div');
+          wrap.className = 'relative w-full';
+          parent.insertBefore(wrap, inputEl);
+          wrap.appendChild(inputEl);
+          inputEl.style.paddingRight = '3.25rem';
+          btn.style.position = 'absolute';
+          btn.style.right = '0.5rem';
+          btn.style.bottom = '0.5rem';
+          wrap.appendChild(btn);
+        } else {
+          // Single-line input: place inline beside input inside flex row
+          if (parent && parent.classList.contains('flex')) {
+            inputEl.after(btn);
+          } else {
+            const wrap = document.createElement('div');
+            wrap.className = 'flex items-center gap-2 w-full';
+            parent.insertBefore(wrap, inputEl);
+            wrap.appendChild(inputEl);
+            inputEl.classList.add('flex-1', 'min-w-0');
+            wrap.appendChild(btn);
+          }
+        }
+
+        btn.addEventListener('click', () => {
+          if (activeBtn === btn) {
+            stopActive();
+            return;
+          }
+          stopActive();
+
+          const rec = new SpeechRec();
+          rec.lang = 'ru-RU';
+          rec.interimResults = true;
+          rec.continuous = isTextarea;
+
+          const baseText = inputEl.value.trim();
+          let finalChunk = '';
+
+          rec.onstart = () => {
+            activeRec = rec;
+            activeBtn = btn;
+            btn.classList.add('is-listening');
+            btn.title = 'Остановить запись';
+            btn.setAttribute('aria-label', 'Остановить запись');
+            showToast('Слушаю... говорите');
+          };
+
+          rec.onresult = (event) => {
+            let interim = '';
+            for (let i = event.resultIndex; i < event.results.length; i++) {
+              const t = event.results[i][0].transcript;
+              if (event.results[i].isFinal) {
+                finalChunk += (finalChunk ? ' ' : '') + t.trim();
+              } else {
+                interim += t;
+              }
+            }
+            const spoken = (finalChunk + (interim ? ' ' + interim.trim() : '')).trim();
+            inputEl.value = baseText ? (baseText + ' ' + spoken) : spoken;
+            inputEl.dispatchEvent(new Event('input', { bubbles: true }));
+          };
+
+          rec.onerror = (event) => {
+            if (event.error === 'not-allowed') {
+              showToast('Разрешите доступ к микрофону в браузере');
+            } else if (event.error !== 'aborted' && event.error !== 'no-speech') {
+              showToast('Не удалось распознать речь');
+            }
+            stopActive();
+          };
+
+          rec.onend = () => {
+            if (activeRec === rec) stopActive();
+          };
+
+          try {
+            rec.start();
+          } catch {
+            stopActive();
+          }
+        });
+      }
+
+      TARGET_IDS.forEach(id => attachMic(document.getElementById(id)));
+      if (window.lucide) lucide.createIcons();
+    })();
+
   </script>
 
   <!-- ==================== AUTH MODAL (EMAIL + PASSWORD) ==================== -->
