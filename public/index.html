@@ -174,6 +174,65 @@
       color: #324E42;
       border: 1px solid rgba(85, 114, 102, 0.28);
     }
+  
+    /* === READABLE TYPOGRAPHY SCALE (MOBILE + DESKTOP) === */
+    html {
+      font-size: 16px;
+      -webkit-text-size-adjust: 100%;
+    }
+    body {
+      font-size: 1rem;
+      line-height: 1.55;
+    }
+    /* Lift micro/tiny Tailwind classes to comfortable readable sizes */
+    .text-\[9px\], .text-\[10px\] {
+      font-size: 0.78rem !important;   /* ~12.5px */
+      line-height: 1.35 !important;
+    }
+    .text-\[11px\] {
+      font-size: 0.875rem !important;  /* 14px */
+      line-height: 1.45 !important;
+    }
+    .text-xs {
+      font-size: 0.9375rem !important; /* 15px */
+      line-height: 1.5 !important;
+    }
+    .text-sm {
+      font-size: 1rem !important;      /* 16px */
+      line-height: 1.55 !important;
+    }
+    /* Prevent iOS Safari auto-zoom on form inputs & improve tap readability */
+    input, textarea, select {
+      font-size: 1rem !important;
+      line-height: 1.45 !important;
+    }
+    /* Extra comfort on narrow mobile screens */
+    @media (max-width: 767px) {
+      .text-xs {
+        font-size: 0.96rem !important; /* ~15.4px */
+        line-height: 1.52 !important;
+      }
+      .text-sm {
+        font-size: 1.03rem !important; /* ~16.5px */
+        line-height: 1.55 !important;
+      }
+      /* Keep bottom mobile nav crisp and fitting cleanly */
+      nav[aria-label="Мобильная навигация"] button {
+        font-size: 0.75rem !important;
+        padding-left: 0.35rem !important;
+        padding-right: 0.35rem !important;
+      }
+    }
+    /* Slightly roomier desktop reading rhythm */
+    @media (min-width: 768px) {
+      .text-xs {
+        font-size: 0.9375rem !important; /* 15px */
+      }
+      .text-sm {
+        font-size: 1.02rem !important;  /* ~16.3px */
+      }
+    }
+    /* === END TYPOGRAPHY SCALE === */
   </style>
 </head>
 <body class="pb-24 md:pb-12 selection:bg-sage/50 selection:text-pine-950">
