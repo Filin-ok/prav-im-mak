@@ -714,27 +714,17 @@
             <button type="button" id="logoutBtn" class="hidden w-full py-2.5 px-4 rounded-xl border border-pine-500/35 text-xs text-pine-800 font-medium hover:bg-sage/20 transition">Выйти из аккаунта</button>
           </div>
 
-          <!-- Local Diary File Sync Box -->
-          <div class="glass-card rounded-2xl p-5 space-y-3">
-            <div class="flex items-center gap-2 text-gold">
-              <i data-lucide="hard-drive" class="w-4 h-4"></i>
-              <h3 class="font-serif text-xl font-medium text-pine-800">Резервная копия</h3>
+          <!-- Compact PDF Export Box -->
+          <div class="glass-card rounded-2xl p-4 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 text-gold">
+                <i data-lucide="file-down" class="w-4 h-4"></i>
+                <h3 class="font-serif text-lg font-medium text-pine-800">Копия записей</h3>
+              </div>
             </div>
-            <p class="text-xs text-pine-900/75 leading-relaxed">
-              Все записи хранятся прямо в твоём браузере. Можно скачать файл, чтобы не потерять.
-            </p>
-            <div class="space-y-2 pt-1">
-              <button type="button" id="exportJsonBtn" class="w-full py-2.5 px-3.5 rounded-xl bg-pine-500 hover:bg-pine-600 border border-pine-600 text-xs text-white font-medium transition flex items-center justify-center gap-2">
-                <i data-lucide="download" class="w-3.5 h-3.5 text-gold"></i> Скачать копию (.json)
-              </button>
-              <button type="button" id="exportMdBtn" class="w-full py-2.5 px-3.5 rounded-xl bg-sage/28 hover:bg-sage/45 border border-pine-500/25 text-xs text-pine-800 font-medium transition flex items-center justify-center gap-2">
-                <i data-lucide="file-text" class="w-3.5 h-3.5 text-sage"></i> Сохранить текстом (.md)
-              </button>
-              <label class="w-full py-2.5 px-3.5 rounded-xl bg-white/70 hover:bg-white border border-dashed border-pine-500/40 text-xs text-pine-700 font-medium transition flex items-center justify-center gap-2 cursor-pointer">
-                <i data-lucide="upload" class="w-3.5 h-3.5"></i> Загрузить копию (.json)
-                <input id="importJsonInput" type="file" accept=".json,application/json" class="hidden" />
-              </label>
-            </div>
+            <button type="button" id="exportPdfBtn" class="w-full py-2.5 px-3.5 rounded-xl bg-pine-700 hover:bg-pine-800 text-xs text-white font-medium transition flex items-center justify-center gap-2">
+              <i data-lucide="download" class="w-3.5 h-3.5 text-gold"></i> Скачать копию в PDF
+            </button>
           </div>
         </div>
 
@@ -1996,7 +1986,7 @@
           <div class="p-3 space-y-1.5 flex-1 flex flex-col justify-between">
             <div>
               
-              <h3 class="font-serif text-lg font-medium text-pine-800 mt-1 leading-tight">${card.title}</h3>
+              <h3 class="font-serif text-lg font-medium text-pine-800 mt-1 leading-tight">${state.hideTitles ? `Карта № ${card.number}` : card.title}</h3>
               <p class="text-[11px] text-pine-900/60 mt-0.5">${card.block}</p>
             </div>
             <button type="button" data-zoom-card="${card.id}" class="mt-2 w-full py-1.5 rounded-lg border border-pine-500/25 bg-sage/20 hover:border-pine-500 text-[11px] text-pine-800 font-medium transition">
@@ -2049,8 +2039,7 @@
             <div class="flex items-center gap-2 pr-2.5 rounded-xl bg-white/90 border border-pine-500/20 overflow-hidden cursor-pointer hover:border-pine-500/50 transition" data-zoom-card="${full.id}">
               <img src="${full.image}" alt="${full.title}" class="w-10 h-12 object-cover" />
               <div class="py-1">
-                <div class="text-[11px] font-medium text-pine-900 leading-tight">№ ${full.number} · ${full.title}</div>
-                <div class="text-[10px] text-sage">${full.facet}</div>
+                <div class="text-xs font-medium text-pine-900 leading-tight">${state.hideTitles ? `Карта № ${full.number}` : `№ ${full.number} · ${full.title}`}</div>
               </div>
             </div>
           `;
@@ -2080,7 +2069,7 @@
     // ==================== AI COMPANION VIEW ====================
     function renderAiView() {
       const select = document.getElementById('aiCardSelect');
-      select.innerHTML = DECK.map(c => `<option value="${c.id}" ${c.id === state.aiCardId ? 'selected' : ''}>№ ${c.number} · ${c.title} (${c.facet})</option>`).join('');
+      select.innerHTML = DECK.map(c => `<option value="${c.id}" ${c.id === state.aiCardId ? 'selected' : ''}>${state.hideTitles ? `Карта № ${c.number}` : `№ ${c.number} · ${c.title}`}</option>`).join('');
 
       const card = DECK.find(c => c.id === state.aiCardId) || DECK[0];
       document.getElementById('aiContextCardBox').innerHTML = `
@@ -2088,7 +2077,7 @@
           <img src="${card.image}" alt="${card.title}" class="w-20 aspect-[3/4] rounded-xl object-cover border border-gold/35 cursor-pointer" data-zoom-card="${card.id}" />
           <div class="space-y-1">
             
-            <div class="font-serif text-xl font-medium text-pine-800 leading-tight">${card.title}</div>
+            <div class="font-serif text-xl font-medium text-pine-800 leading-tight">${state.hideTitles ? `Карта № ${card.number}` : card.title}</div>
             <div class="text-[11px] text-sage">Карта № ${card.number}</div>
           </div>
         </div>
@@ -2363,59 +2352,75 @@
 
       document.getElementById('journalSearchInput').addEventListener('input', renderJournalView);
 
-      document.getElementById('exportJsonBtn').addEventListener('click', () => {
-        const payload = JSON.stringify({
-          app: 'ПРОГНОЗ — Ольга Шишкина (prav.im)',
-          exportedAt: new Date().toISOString(),
-          profileName: state.profileName,
-          journal: state.journal
-        }, null, 2);
-        downloadFile('mak-diary-prav-im.json', payload, 'application/json;charset=utf-8');
-        showToast('Копия записей (.json) скачана');
-      });
+      document.getElementById('exportPdfBtn').addEventListener('click', () => {
+        if (!state.journal || !state.journal.length) {
+          showToast('Пока нет записей для сохранения в PDF');
+          return;
+        }
+        const esc = (s) => String(s || '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+        const entriesHtml = state.journal.map(entry => {
+          const cardsHtml = (entry.cards || []).map(c => {
+            const full = DECK.find(d => d.id === c.id) || c;
+            const label = state.hideTitles ? `Карта № ${full.number}` : `№ ${full.number} · ${esc(full.title)}`;
+            return `<span class="card-pill">${label}</span>`;
+          }).join('');
+          return `
+            <article class="entry">
+              <div class="meta">${esc(formatDateRu(entry.createdAt))}</div>
+              <h2>${esc(entry.spreadName || 'Запись')}</h2>
+              ${entry.query ? `<div class="query"><strong>Вопрос:</strong> ${esc(entry.query)}</div>` : ''}
+              ${cardsHtml ? `<div class="cards">${cardsHtml}</div>` : ''}
+              ${entry.notes ? `<p class="notes">${esc(entry.notes).replace(/\n/g, '<br>')}</p>` : ''}
+            </article>
+          `;
+        }).join('');
 
-      document.getElementById('exportMdBtn').addEventListener('click', () => {
-        const lines = ['# Мои записи · ПРОГНОЗ (prav.im)', ''];
-        state.journal.forEach(entry => {
-          lines.push('## ' + entry.spreadName + ' — ' + formatDateRu(entry.createdAt));
-          if (entry.query) lines.push('**Запрос:** ' + entry.query);
-          lines.push('**Карты:** ' + (entry.cards || []).map(c => '№ ' + c.number + ' ' + c.title).join(', '));
-          lines.push('');
-          lines.push(entry.notes || '');
-          lines.push('');
-        });
-        downloadFile('mak-diary-prav-im.md', lines.join('\n'), 'text/markdown;charset=utf-8');
-        showToast('Записи текстом (.md) скачаны');
-      });
-
-      document.getElementById('importJsonInput').addEventListener('change', (e) => {
-        const file = e.target.files && e.target.files[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = () => {
-          try {
-            const data = JSON.parse(String(reader.result));
-            if (Array.isArray(data.journal)) {
-              const existingIds = new Set(state.journal.map(x => x.id));
-              const merged = [...state.journal];
-              data.journal.forEach(item => {
-                if (item && item.id && !existingIds.has(item.id)) merged.push(item);
-              });
-              merged.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-              state.journal = merged;
-              if (data.profileName) state.profileName = data.profileName;
-              saveStorage();
-              renderJournalView();
-              showToast('Копия загружена и объединена');
-            } else {
-              showToast('В файле не найдены записи');
-            }
-          } catch (err) {
-            showToast('Не удалось прочитать файл');
-          }
-          e.target.value = '';
-        };
-        reader.readAsText(file);
+        const printWin = window.open('', '_blank', 'width=840,height=960');
+        if (!printWin) {
+          showToast('Разреши всплывающее окно для сохранения PDF');
+          return;
+        }
+        printWin.document.open();
+        printWin.document.write(`<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<title>Мои записи — ПРОГНОЗ (prav.im)</title>
+<style>
+  @page { margin: 18mm 16mm; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; color: #083D2E; margin: 0; line-height: 1.5; font-size: 13px; }
+  header { border-bottom: 2px solid #083D2E; padding-bottom: 12px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  h1 { font-family: Georgia, serif; font-size: 24px; margin: 0; font-weight: 600; color: #083D2E; }
+  .sub { font-size: 12px; color: #2E6B45; }
+  .entry { border: 1px solid #C8D9C4; background: #FBFDF9; border-radius: 10px; padding: 14px 16px; margin-bottom: 14px; page-break-inside: avoid; }
+  .meta { font-size: 11px; color: #2E6B45; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 4px; }
+  h2 { font-family: Georgia, serif; font-size: 17px; margin: 0 0 6px; font-weight: 600; color: #083D2E; }
+  .query { font-size: 12.5px; color: #164938; margin-bottom: 8px; }
+  .cards { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  .card-pill { display: inline-block; padding: 3px 9px; border-radius: 999px; background: #EBE1C4; color: #083D2E; font-size: 11.5px; font-weight: 600; }
+  .notes { margin: 6px 0 0; font-size: 13px; color: #1A332A; white-space: pre-wrap; }
+  footer { margin-top: 22px; font-size: 11px; color: #527864; text-align: center; }
+</style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Мои записи · ПРОГНОЗ</h1>
+      <div class="sub">Авторская колода Ольги Шишкиной · prav.im</div>
+    </div>
+    <div class="sub">${esc(state.profileName || 'Гость')} · ${state.journal.length} шт.</div>
+  </header>
+  ${entriesHtml}
+  <footer>Сохранено с prav.im</footer>
+  <script>
+    window.onload = function() {
+      setTimeout(function() { window.print(); }, 250);
+    };
+  <\/script>
+</body>
+</html>`);
+        printWin.document.close();
+        showToast('Открылось окно печати — выбери «Сохранить как PDF»');
       });
 
       // Delete Modal
@@ -2570,7 +2575,7 @@
         }
         state.journal.sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
         _origSaveStorage();
-        renderJournal();
+        renderJournalView();
         renderProfile();
       } catch {}
     }
